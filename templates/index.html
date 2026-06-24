@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doc → Markdown</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      max-width: 640px; margin: 0 auto; padding: 2rem 1.25rem; line-height: 1.5;
+    }
+    h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+    .sub { color: #777; margin-top: 0; }
+    .card {
+      border: 1px solid #8884; border-radius: 12px; padding: 1.5rem; margin-top: 1.5rem;
+    }
+    .drop {
+      border: 2px dashed #8886; border-radius: 10px; padding: 2rem 1rem; text-align: center;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop.over { border-color: #4f8cff; background: #4f8cff14; }
+    .drop input { display: none; }
+    .fname { margin-top: .75rem; font-weight: 600; }
+    .btns { display: flex; gap: .75rem; margin-top: 1.25rem; }
+    button {
+      flex: 1; padding: .7rem 1rem; font-size: 1rem; border: 0; border-radius: 8px;
+      cursor: pointer; font-weight: 600;
+    }
+    .primary { background: #4f8cff; color: #fff; }
+    .ghost { background: #8883; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .formats { font-size: .85rem; color: #888; margin-top: 1rem; }
+    .flash { background: #ff5b5b22; border: 1px solid #ff5b5b88; padding: .75rem 1rem;
+      border-radius: 8px; margin-top: 1rem; }
+    code { background: #8882; padding: .1rem .35rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>📄 → 📝 Document vers Markdown</h1>
+  <p class="sub">Convertis tes fichiers en Markdown directement dans le navigateur.</p>
+
+  {% with messages = get_flashed_messages() %}
+    {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+  {% endwith %}
+
+  <form class="card" action="{{ url_for('convert_route') }}" method="post"
+        enctype="multipart/form-data" id="form">
+    <label class="drop" id="drop">
+      <div>📎 Clique ou dépose un fichier ici</div>
+      <input type="file" name="file" id="file"
+             accept="{{ formats | join(',') }}" required>
+      <div class="fname" id="fname"></div>
+    </label>
+
+    <div class="btns">
+      <button type="submit" class="primary" name="action" value="preview" id="btn1" disabled>
+        Aperçu
+      </button>
+      <button type="submit" class="ghost" name="action" value="download" id="btn2" disabled>
+        Télécharger .md
+      </button>
+    </div>
+
+    <div class="formats">Formats acceptés : {% for f in formats %}<code>{{ f }}</code> {% endfor %}</div>
+  </form>
+
+  <script>
+    const drop = document.getElementById('drop');
+    const input = document.getElementById('file');
+    const fname = document.getElementById('fname');
+    const btn1 = document.getElementById('btn1');
+    const btn2 = document.getElementById('btn2');
+
+    function refresh() {
+      const has = input.files.length > 0;
+      fname.textContent = has ? input.files[0].name : '';
+      btn1.disabled = !has;
+      btn2.disabled = !has;
+    }
+    input.addEventListener('change', refresh);
+
+    ['dragover', 'dragenter'].forEach(e =>
+      drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(e =>
+      drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', ev => {
+      if (ev.dataTransfer.files.length) { input.files = ev.dataTransfer.files; refresh(); }
+    });
+  </script>
+</body>
+</html>

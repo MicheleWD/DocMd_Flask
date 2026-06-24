@@ -1,0 +1,82 @@
+# Document → Markdown
+
+Mini application web qui convertit des fichiers **`.pdf`**, **`.pptx`** et **`.docx`**
+en Markdown (`.md`).
+
+## Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+## Lancement
+
+Deux interfaces sont disponibles, basées sur la **même** logique de conversion
+(`converters.py`).
+
+### Application bureau (Tkinter)
+
+```bash
+python gui.py
+```
+
+Une fenêtre s'ouvre : **Choisir un fichier** → **Convertir** → aperçu du
+Markdown → **Enregistrer le .md** (ou *Copier*). S'il y a des images, elles
+sont écrites dans un dossier `images/` à côté du `.md`. La conversion tourne
+dans un thread, l'interface ne se fige donc pas pendant l'OCR.
+
+### Application web (Flask)
+
+```bash
+python app.py
+```
+
+Puis ouvre http://127.0.0.1:5000 dans ton navigateur.
+
+## Utilisation
+
+1. Dépose (ou choisis) un fichier `.pdf`, `.pptx` ou `.docx`.
+2. **Aperçu** : affiche le Markdown avec un bouton « Copier » et « Télécharger ».
+3. **Télécharger .md** : récupère directement le fichier converti.
+
+## Ce qui est géré
+
+| Format  | Conversion                                                                 |
+|---------|----------------------------------------------------------------------------|
+| `.docx` | Titres (Heading N → `#`), listes, tableaux, paragraphes, **images**        |
+| `.pptx` | Une section par diapositive, titre → `###`, puces, tableaux, **images**    |
+| `.pdf`  | Texte par page (`## Page N`), tableaux, **images**, **OCR** si scanné      |
+
+### Images
+
+Les images intégrées sont extraites et référencées dans le Markdown
+(`![](images/nom.png)`). Quand le résultat contient des images, le
+téléchargement est un **`.zip`** (le `.md` + le dossier `images/`) ; sinon
+c'est le `.md` seul. L'aperçu affiche une galerie des images extraites.
+
+### OCR (PDF scannés)
+
+Pour une page PDF **sans couche texte** (document scanné), la page est rendue
+en image puis passée à l'OCR ([RapidOCR](https://github.com/RapidAI/RapidOCR),
+moteur autonome — aucun binaire externe à installer). Le texte reconnu est
+ajouté sous un commentaire `<!-- texte extrait par OCR -->`.
+
+## Structure
+
+```
+converters.py     # conversion par format (+ extraction images + OCR) — partagé
+gui.py            # application bureau Tkinter
+app.py            # serveur Flask + routes (convert, download, image)
+templates/        # interface web (index + résultat)
+uploads/          # fichiers reçus côté web (supprimés juste après conversion)
+outputs/<id>/     # résultat web de chaque conversion : .md + images/
+```
+
+## Notes
+
+- Le `.doc` binaire (ancien Word) n'est **pas** supporté, uniquement `.docx`.
+- Les fichiers envoyés sont supprimés du serveur juste après la conversion ;
+  les résultats restent dans `outputs/<id>/` (à purger périodiquement si besoin).
+- Taille maximale d'upload : 64 Mo (modifiable dans `app.py`).
+- Le premier appel OCR initialise les modèles (léger délai au démarrage).
+```

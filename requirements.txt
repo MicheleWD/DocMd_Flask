@@ -1,0 +1,7 @@
+flask
+python-docx
+python-pptx
+pdfplumber
+pymupdf
+rapidocr-onnxruntime
+Pillow
