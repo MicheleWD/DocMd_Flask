@@ -70,15 +70,30 @@ L'OCR (images et PDF scannés) utilise RapidOCR. Le modèle de reconnaissance
 par défaut est orienté anglais/chinois et peut mal rendre les accents
 français.
 
-Pour une bonne précision sur le français, déposez le modèle latin dans un
-dossier `models/` à la racine du projet :
+Pour une bonne précision sur le français, déposez le modèle **latin PP-OCRv5**
+dans un dossier `models/` à la racine du projet :
 
-- `models/latin_rec.onnx` — modèle de reconnaissance latin (PP-OCRv3/v4 latin)
+- `models/latin_rec.onnx` — modèle de reconnaissance latin (PP-OCRv5)
 - `models/latin_dict.txt` — dictionnaire de caractères associé
 
-Ces fichiers proviennent du projet RapidOCR / PaddleOCR (modèles « latin »).
-Sans eux, l'application fonctionne quand même : repli automatique sur le
-modèle par défaut, avec un avertissement affiché au premier appel de l'OCR.
+Téléchargement (depuis le dépôt officiel RapidAI sur ModelScope) :
+
+```bash
+mkdir -p models
+curl -L -o models/latin_rec.onnx \
+  "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx"
+curl -L -o models/latin_dict.txt \
+  "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/paddle/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile/ppocrv5_latin_dict.txt"
+```
+
+Ces fichiers proviennent du projet RapidOCR / PaddleOCR (modèle « latin »).
+Le modèle **PP-OCRv5** restitue correctement les accents français
+(`é è à ç ê û ë`, `€`, etc.) ; le modèle latin PP-OCRv3 plus ancien reste
+imprécis sur certains accents et n'est pas recommandé.
+
+Sans ces fichiers, l'application fonctionne quand même : repli automatique sur
+le modèle par défaut (accents souvent supprimés), avec un avertissement
+affiché au premier appel de l'OCR.
 
 ## Structure
 
