@@ -24,7 +24,7 @@ from flask import (
 )
 from werkzeug.utils import secure_filename
 
-from converters import CONVERTERS, convert
+from converters import CONVERTERS, convert, output_ext
 
 app = Flask(__name__)
 app.secret_key = "change-me-en-prod"
@@ -83,14 +83,14 @@ def convert_route():
         if os.path.exists(saved_path):
             os.remove(saved_path)
 
-    md_name = os.path.splitext(filename)[0] + ".md"
+    out_name = os.path.splitext(filename)[0] + output_ext(saved_path)
 
     # Stocke le résultat (md + images) dans un dossier de travail dédié.
     job_id = uuid.uuid4().hex
     job_dir = os.path.join(OUTPUT_DIR, job_id)
     os.makedirs(job_dir, exist_ok=True)
 
-    with open(os.path.join(job_dir, md_name), "w", encoding="utf-8") as fh:
+    with open(os.path.join(job_dir, out_name), "w", encoding="utf-8") as fh:
         fh.write(markdown)
 
     if images:
@@ -100,9 +100,9 @@ def convert_route():
             with open(os.path.join(img_dir, name), "wb") as fh:
                 fh.write(blob)
 
-    # Mémorise le nom du .md pour les routes de téléchargement.
+    # Mémorise le nom du fichier de sortie pour les routes de téléchargement.
     with open(os.path.join(job_dir, ".mdname"), "w", encoding="utf-8") as fh:
-        fh.write(md_name)
+        fh.write(out_name)
 
     if request.form.get("action") == "download":
         return redirect(url_for("download", job_id=job_id))
@@ -110,7 +110,7 @@ def convert_route():
     return render_template(
         "result.html",
         markdown=markdown,
-        md_name=md_name,
+        md_name=out_name,
         source=filename,
         job_id=job_id,
         image_names=[name for name, _ in images],
@@ -136,9 +136,10 @@ def download(job_id):
     has_images = os.path.isdir(img_dir) and os.listdir(img_dir)
 
     if not has_images:
+        mimetype = "text/plain" if md_name.lower().endswith(".txt") else "text/markdown"
         return send_file(
             os.path.join(job_dir, md_name),
-            mimetype="text/markdown",
+            mimetype=mimetype,
             as_attachment=True,
             download_name=md_name,
         )

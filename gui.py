@@ -11,14 +11,15 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from converters import CONVERTERS, convert
+from converters import CONVERTERS, convert, output_ext
 
 ALLOWED = sorted(CONVERTERS.keys())
 FILETYPES = [
-    ("Documents supportés", " ".join(f"*{e}" for e in ALLOWED)),
+    ("Fichiers supportés", " ".join(f"*{e}" for e in ALLOWED)),
     ("Word (.docx)", "*.docx"),
     ("PowerPoint (.pptx)", "*.pptx"),
     ("PDF (.pdf)", "*.pdf"),
+    ("Images (.jpg .jpeg .png)", "*.jpg *.jpeg *.png"),
     ("Tous les fichiers", "*.*"),
 ]
 
@@ -61,7 +62,7 @@ class ConverterApp(tk.Tk):
         actions.pack(fill="x")
 
         self.save_btn = ttk.Button(
-            actions, text="💾 Enregistrer le .md", command=self.save_result, state="disabled"
+            actions, text="💾 Enregistrer", command=self.save_result, state="disabled"
         )
         self.save_btn.pack(side="left")
 
@@ -176,12 +177,19 @@ class ConverterApp(tk.Tk):
         if not self.markdown:
             return
 
-        default = os.path.splitext(os.path.basename(self.source_path))[0] + ".md"
+        ext = output_ext(self.source_path)
+        default = os.path.splitext(os.path.basename(self.source_path))[0] + ext
+        if ext == ".txt":
+            title = "Enregistrer le texte"
+            filetypes = [("Texte", "*.txt"), ("Tous les fichiers", "*.*")]
+        else:
+            title = "Enregistrer le Markdown"
+            filetypes = [("Markdown", "*.md"), ("Tous les fichiers", "*.*")]
         out_path = filedialog.asksaveasfilename(
-            title="Enregistrer le Markdown",
-            defaultextension=".md",
+            title=title,
+            defaultextension=ext,
             initialfile=default,
-            filetypes=[("Markdown", "*.md"), ("Tous les fichiers", "*.*")],
+            filetypes=filetypes,
         )
         if not out_path:
             return

@@ -1,7 +1,8 @@
 # Document → Markdown
 
-Mini application web qui convertit des fichiers **`.pdf`**, **`.pptx`** et **`.docx`**
-en Markdown (`.md`).
+Mini application web et bureau qui convertit des fichiers **`.pdf`**, **`.pptx`**
+et **`.docx`** en Markdown (`.md`), et des images **`.jpg`**, **`.jpeg`**,
+**`.png`** en texte brut (`.txt`) par OCR.
 
 ## Installation
 
@@ -35,7 +36,8 @@ Puis ouvre http://127.0.0.1:5000 dans ton navigateur.
 
 ## Utilisation
 
-1. Dépose (ou choisis) un fichier `.pdf`, `.pptx` ou `.docx`.
+1. Dépose (ou choisis) un fichier `.pdf`, `.pptx`, `.docx`, ou une image
+   `.jpg` / `.jpeg` / `.png`.
 2. **Aperçu** : affiche le Markdown avec un bouton « Copier » et « Télécharger ».
 3. **Télécharger .md** : récupère directement le fichier converti.
 
@@ -46,6 +48,7 @@ Puis ouvre http://127.0.0.1:5000 dans ton navigateur.
 | `.docx` | Titres (Heading N → `#`), listes, tableaux, paragraphes, **images**        |
 | `.pptx` | Une section par diapositive, titre → `###`, puces, tableaux, **images**    |
 | `.pdf`  | Texte par page (`## Page N`), tableaux, **images**, **OCR** si scanné      |
+| `.jpg` / `.jpeg` / `.png` | **OCR** → texte brut (`.txt`), disposition reconstruite (ordre de lecture, colonnes) |
 
 ### Images
 
@@ -61,6 +64,22 @@ en image puis passée à l'OCR ([RapidOCR](https://github.com/RapidAI/RapidOCR),
 moteur autonome — aucun binaire externe à installer). Le texte reconnu est
 ajouté sous un commentaire `<!-- texte extrait par OCR -->`.
 
+### Précision OCR française (optionnel)
+
+L'OCR (images et PDF scannés) utilise RapidOCR. Le modèle de reconnaissance
+par défaut est orienté anglais/chinois et peut mal rendre les accents
+français.
+
+Pour une bonne précision sur le français, déposez le modèle latin dans un
+dossier `models/` à la racine du projet :
+
+- `models/latin_rec.onnx` — modèle de reconnaissance latin (PP-OCRv3/v4 latin)
+- `models/latin_dict.txt` — dictionnaire de caractères associé
+
+Ces fichiers proviennent du projet RapidOCR / PaddleOCR (modèles « latin »).
+Sans eux, l'application fonctionne quand même : repli automatique sur le
+modèle par défaut, avec un avertissement affiché au premier appel de l'OCR.
+
 ## Structure
 
 ```
@@ -69,7 +88,8 @@ gui.py            # application bureau Tkinter
 app.py            # serveur Flask + routes (convert, download, image)
 templates/        # interface web (index + résultat)
 uploads/          # fichiers reçus côté web (supprimés juste après conversion)
-outputs/<id>/     # résultat web de chaque conversion : .md + images/
+outputs/<id>/     # résultat web de chaque conversion : .md (+ images/) ou .txt
+models/           # (optionnel) modèle OCR latin FR : latin_rec.onnx + latin_dict.txt
 ```
 
 ## Notes

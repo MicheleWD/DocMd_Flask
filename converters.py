@@ -21,14 +21,34 @@ from pptx import Presentation
 # Moteur OCR chargé paresseusement (le premier appel initialise les modèles).
 _ocr_engine = None
 
+# Modèle de reconnaissance latin (français) optionnel : déposer ces fichiers
+# dans models/ pour une bonne précision sur les accents. Sinon, repli sur le
+# modèle par défaut (orienté EN/ZH). Voir README.
+_MODELS_DIR = os.path.join(os.path.dirname(__file__), "models")
+_LATIN_REC = os.path.join(_MODELS_DIR, "latin_rec.onnx")
+_LATIN_DICT = os.path.join(_MODELS_DIR, "latin_dict.txt")
+
+
+def _make_ocr_engine():
+    """Instancie RapidOCR avec le modèle latin FR si présent, sinon par défaut."""
+    from rapidocr_onnxruntime import RapidOCR
+
+    if os.path.isfile(_LATIN_REC) and os.path.isfile(_LATIN_DICT):
+        return RapidOCR(rec_model_path=_LATIN_REC, rec_keys_path=_LATIN_DICT)
+
+    print(
+        "[OCR] Modèle latin FR absent (models/latin_rec.onnx + latin_dict.txt) : "
+        "repli sur le modèle par défaut. Les accents peuvent être imprécis. "
+        "Voir README pour activer la précision française."
+    )
+    return RapidOCR()
+
 
 def _ocr_image(png_bytes):
-    """Lance l'OCR sur une image PNG et renvoie le texte détecté."""
+    """Lance l'OCR sur une image PNG et renvoie le texte détecté (lignes jointes par \\n)."""
     global _ocr_engine
     if _ocr_engine is None:
-        from rapidocr_onnxruntime import RapidOCR
-
-        _ocr_engine = RapidOCR()
+        _ocr_engine = _make_ocr_engine()
 
     import numpy as np
     from PIL import Image
@@ -40,6 +60,90 @@ def _ocr_image(png_bytes):
         return ""
     # result : liste de [box, texte, score]
     return "\n".join(line[1] for line in result)
+
+
+def _reconstruct_layout(ocr_result):
+    """Reconstruit le texte d'une image à partir du résultat RapidOCR.
+
+    ocr_result : liste de [box, text, score]. box = 4 coins [x, y].
+    Trie les lignes de haut en bas, les segments d'une même ligne de gauche
+    à droite (avec espaces proportionnels à l'écart), et insère une ligne
+    vide sur les grands écarts verticaux. Les caractères ne sont pas altérés.
+    """
+    if not ocr_result:
+        return ""
+
+    segments = []
+    for box, text, _score in ocr_result:
+        xs = [p[0] for p in box]
+        ys = [p[1] for p in box]
+        x_left, x_right = min(xs), max(xs)
+        y_top, y_bottom = min(ys), max(ys)
+        segments.append(
+            {
+                "text": text,
+                "x_left": x_left,
+                "x_right": x_right,
+                "y_top": y_top,
+                "y_bottom": y_bottom,
+                "y_center": (y_top + y_bottom) / 2,
+                "height": y_bottom - y_top,
+            }
+        )
+
+    heights = sorted(s["height"] for s in segments)
+    mid = len(heights) // 2
+    if len(heights) % 2:
+        h_med = heights[mid]
+    else:
+        h_med = (heights[mid - 1] + heights[mid]) / 2
+    if h_med <= 0:
+        h_med = 1
+    char_w = h_med * 0.5
+
+    # Regroupement en lignes visuelles.
+    segments.sort(key=lambda s: s["y_center"])
+    lines = []
+    current = []
+    line_center = None
+    for seg in segments:
+        if current and abs(seg["y_center"] - line_center) <= h_med * 0.5:
+            current.append(seg)
+        else:
+            if current:
+                lines.append(current)
+            current = [seg]
+            line_center = seg["y_center"]
+    if current:
+        lines.append(current)
+
+    # Rendu ligne par ligne.
+    out_lines = []
+    line_bounds = []  # (y_top_min, y_bottom_max) par ligne
+    for line in lines:
+        line.sort(key=lambda s: s["x_left"])
+        parts = []
+        prev_right = None
+        for seg in line:
+            if prev_right is not None:
+                gap = seg["x_left"] - prev_right
+                n = max(1, round(gap / char_w))
+                parts.append(" " * n)
+            parts.append(seg["text"])
+            prev_right = seg["x_right"]
+        out_lines.append("".join(parts))
+        line_bounds.append(
+            (min(s["y_top"] for s in line), max(s["y_bottom"] for s in line))
+        )
+
+    # Assemblage avec sauts de paragraphe.
+    result = []
+    for i, text in enumerate(out_lines):
+        if i > 0:
+            gap_v = line_bounds[i][0] - line_bounds[i - 1][1]
+            result.append("\n\n" if gap_v > h_med * 1.5 else "\n")
+        result.append(text)
+    return "".join(result)
 
 
 # --------------------------------------------------------------------------- #
@@ -297,10 +401,42 @@ def _clean(text):
     return "\n".join(out).strip() + "\n"
 
 
+IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
+
+
+def output_ext(path):
+    """Extension de sortie : .txt pour les images, .md pour les documents."""
+    ext = os.path.splitext(path)[1].lower()
+    return ".txt" if ext in IMAGE_EXTS else ".md"
+
+
+# --------------------------------------------------------------------------- #
+# IMAGE (jpg/jpeg/png) -> texte brut
+# --------------------------------------------------------------------------- #
+def image_to_text(path):
+    """Convertit une image en texte brut via OCR, avec fidélité spatiale.
+
+    Renvoie ``(texte, [])`` : pas d'images extraites.
+    """
+    global _ocr_engine
+    if _ocr_engine is None:
+        _ocr_engine = _make_ocr_engine()
+
+    import numpy as np
+    from PIL import Image
+
+    img = Image.open(path).convert("RGB")
+    result, _ = _ocr_engine(np.array(img))
+    return _reconstruct_layout(result), []
+
+
 CONVERTERS = {
     ".docx": docx_to_markdown,
     ".pptx": pptx_to_markdown,
     ".pdf": pdf_to_markdown,
+    ".jpg": image_to_text,
+    ".jpeg": image_to_text,
+    ".png": image_to_text,
 }
 
 

@@ -44,7 +44,7 @@
     <span class="spacer"></span>
     <button class="ghost" id="copy">Copier</button>
     <a class="btn primary" href="{{ url_for('download', job_id=job_id) }}">
-      {% if image_names %}Télécharger .zip{% else %}Télécharger .md{% endif %}
+      {% if image_names %}Télécharger .zip{% elif md_name.lower().endswith('.txt') %}Télécharger .txt{% else %}Télécharger .md{% endif %}
     </a>
     <a class="btn ghost" href="{{ url_for('index') }}">← Nouveau</a>
   </div>
